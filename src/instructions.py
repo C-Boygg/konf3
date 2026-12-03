@@ -67,3 +67,23 @@ def encode(fields):
         word |= value << shift
         shift += width
     return word.to_bytes(size, "little")
+
+
+def decode(memory, position, program_size):
+    opcode = memory[position] & ((1 << OPCODE_BITS) - 1)
+    if opcode not in BY_OPCODE:
+        raise ValueError(f"неизвестный код {opcode} по адресу {position}")
+    _, size, widths, _ = BY_OPCODE[opcode]
+    if position + size > program_size:
+        raise ValueError(f"неполная команда по адресу {position}")
+    cells = memory[position:position + size]
+    if any(not 0 <= cell <= 0xFF for cell in cells):
+        raise ValueError(f"повреждена команда по адресу {position}")
+    word = int.from_bytes(bytes(cells), "little") >> OPCODE_BITS
+    fields = [opcode]
+    for width in widths:
+        fields.append(word & ((1 << width) - 1))
+        word >>= width
+    if word:
+        raise ValueError(f"зарезервированные биты по адресу {position}")
+    return tuple(fields), size

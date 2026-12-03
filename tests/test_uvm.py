@@ -44,3 +44,16 @@ class InterpreterTest(unittest.TestCase):
         source = Path("examples/popcnt.asm").read_text()
         memory = run(b"".join(map(encode, parse_program(source))))
         self.assertEqual(memory[512], 4)
+
+    def test_vectors(self):
+        expected = [
+            [0, 1, 1, 2, 1, 2, 2, 3, 1, 2],
+            [1] * 10,
+            list(range(10, 0, -1)),
+        ]
+        for number, result in enumerate(expected, 1):
+            with self.subTest(number=number):
+                path = Path(f"examples/vector_{number}.asm")
+                program = parse_program(path.read_text())
+                memory = run(b"".join(map(encode, program)))
+                self.assertEqual(memory[522:532], result)

@@ -39,3 +39,8 @@ class InterpreterTest(unittest.TestCase):
     def test_truncated(self):
         with self.assertRaisesRegex(ValueError, "неполная команда"):
             run(bytes.fromhex("7D 0C"))
+
+    def test_popcnt(self):
+        source = Path("examples/popcnt.asm").read_text()
+        memory = run(b"".join(map(encode, parse_program(source))))
+        self.assertEqual(memory[512], 4)

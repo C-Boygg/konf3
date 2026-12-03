@@ -7,6 +7,7 @@ from src.instructions import FORMATS, REGISTER_COUNT, decode
 LOAD = FORMATS["load"][0]
 READ = FORMATS["read"][0]
 WRITE = FORMATS["write"][0]
+POPCNT = FORMATS["popcnt"][0]
 MEMORY_SIZE = 1 << 20
 
 
@@ -18,6 +19,8 @@ def execute(fields, registers, memory):
         registers[extra[0]] = memory[registers[src] + dst]
     elif opcode == WRITE:
         memory[registers[dst]] = registers[src]
+    elif opcode == POPCNT:
+        memory[registers[dst]] = registers[src].bit_count()
     else:
         raise ValueError(f"неподдерживаемая команда: {opcode}")
 

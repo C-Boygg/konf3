@@ -1,7 +1,7 @@
 import unittest
 from pathlib import Path
 
-from src.instructions import format_fields, parse_program
+from src.instructions import encode, format_fields, parse_program
 
 SPEC = Path("examples/spec.asm")
 FIELDS = [(29, 99, 9), (21, 2, 328, 13), (16, 12, 7), (20, 13, 7)]
@@ -18,3 +18,7 @@ class AssemblerTest(unittest.TestCase):
             with self.subTest(line=line):
                 with self.assertRaisesRegex(ValueError, "строка 2"):
                     parse_program("\n" + line)
+
+    def test_spec_bytes(self):
+        expected = bytes.fromhex("7D 0C 00 09 55 90 D2 90 0F B4 0F")
+        self.assertEqual(b"".join(map(encode, FIELDS)), expected)

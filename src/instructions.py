@@ -53,3 +53,17 @@ def format_fields(fields):
     return ", ".join(
         f"{name}={value}" for name, value in zip("ABCD", fields)
     )
+
+
+BY_OPCODE = {format_[0]: format_ for format_ in FORMATS.values()}
+
+
+def encode(fields):
+    opcode, *operands = fields
+    _, size, widths, _ = BY_OPCODE[opcode]
+    word = opcode
+    shift = OPCODE_BITS
+    for value, width in zip(operands, widths):
+        word |= value << shift
+        shift += width
+    return word.to_bytes(size, "little")

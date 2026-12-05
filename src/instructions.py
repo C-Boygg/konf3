@@ -15,6 +15,30 @@ OPCODE_BITS = 7
 BYTE_MAX = (1 << 8) - 1
 
 
+def parse_integer(token):
+    """Преобразует текст операнда в целое число."""
+    try:
+        return int(token, 0) if token.lower().startswith("0x") else int(token)
+    except ValueError as error:
+        raise ValueError(f"неверный операнд: {token}") from error
+
+
+def validate_register(value, token):
+    """Проверяет индекс регистра и возвращает его."""
+    if not 0 <= value < REGISTER_COUNT:
+        raise ValueError(f"неверный номер регистра: r{value}")
+    return value
+
+
+def encode_integer(value, width, is_signed):
+    """Проверяет диапазон числа и возвращает его битовое представление."""
+    minimum = -(1 << (width - 1)) if is_signed else 0
+    maximum = (1 << (width - 1)) - 1 if is_signed else (1 << width) - 1
+    if not minimum <= value <= maximum:
+        raise ValueError(f"число {value} не помещается в {width} бит")
+    return value & ((1 << width) - 1)
+
+
 def parse_operand(token, width, is_register, is_signed=False):
     """Преобразует операнд CSV в число или индекс регистра."""
     token = token.strip()
@@ -22,19 +46,10 @@ def parse_operand(token, width, is_register, is_signed=False):
         if not token.startswith("r"):
             raise ValueError(f"ожидался регистр: {token}")
         token = token[1:]
-    try:
-        value = int(token, 0) if token.lower().startswith("0x") else int(token)
-    except ValueError as error:
-        raise ValueError(f"неверный операнд: {token}") from error
-    if is_register and not 0 <= value < REGISTER_COUNT:
-        raise ValueError(f"неверный номер регистра: r{value}")
-    if not is_register:
-        minimum = -(1 << (width - 1)) if is_signed else 0
-        maximum = (1 << (width - 1)) - 1 if is_signed else (1 << width) - 1
-        if not minimum <= value <= maximum:
-            raise ValueError(f"число {value} не помещается в {width} бит")
-        return value & ((1 << width) - 1)
-    return value
+    value = parse_integer(token)
+    if is_register:
+        return validate_register(value, token)
+    return encode_integer(value, width, is_signed)
 
 
 def read_csv_line(line):

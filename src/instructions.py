@@ -23,7 +23,7 @@ def parse_integer(token):
         raise ValueError(f"неверный операнд: {token}") from error
 
 
-def validate_register(value, token):
+def validate_register(value):
     """Проверяет индекс регистра и возвращает его."""
     if not 0 <= value < REGISTER_COUNT:
         raise ValueError(f"неверный номер регистра: r{value}")
@@ -48,7 +48,7 @@ def parse_operand(token, width, is_register, is_signed=False):
         token = token[1:]
     value = parse_integer(token)
     if is_register:
-        return validate_register(value, token)
+        return validate_register(value)
     return encode_integer(value, width, is_signed)
 
 

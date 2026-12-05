@@ -12,6 +12,7 @@ FORMATS = {
 BY_OPCODE = {item[0]: item for item in FORMATS.values()}
 REGISTER_COUNT = 8
 OPCODE_BITS = 7
+BYTE_MAX = (1 << 8) - 1
 
 
 def parse_operand(token, width, is_register, is_signed=False):
@@ -36,8 +37,8 @@ def parse_operand(token, width, is_register, is_signed=False):
     return value
 
 
-def parse_line(line):
-    """Разбирает одну CSV-строку в кортеж полей A, B, C и D."""
+def read_csv_line(line):
+    """Разбирает CSV-строку и проверяет наличие команды."""
     try:
         parts = next(csv.reader([line], skipinitialspace=True))
     except csv.Error as error:
@@ -45,24 +46,36 @@ def parse_line(line):
     parts = [part.strip() for part in parts]
     if not parts or not parts[0]:
         raise ValueError("пустая команда")
-    name = parts[0].lower()
+    return parts
+
+
+def get_instruction_format(name):
+    """Возвращает код операции и описание полей команды."""
+    name = name.lower()
     if name not in FORMATS:
         raise ValueError(f"неизвестная команда: {name}")
     opcode, _, widths, registers = FORMATS[name]
-    operands = parts[1:]
+    return name, opcode, widths, registers
+
+
+def parse_operands(name, operands, widths, registers):
+    """Преобразует список операндов в числовые поля инструкции."""
     if len(operands) != len(widths):
         raise ValueError(f"{name}: ожидается операндов: {len(widths)}")
-    values = [
-        parse_operand(
-            token,
-            width,
-            is_register,
-            is_signed=name == "load" and index == 0,
-        )
-        for index, (token, width, is_register) in enumerate(
-            zip(operands, widths, registers)
-        )
-    ]
+    values = []
+    for index, (token, width, is_register) in enumerate(
+        zip(operands, widths, registers)
+    ):
+        signed = name == "load" and index == 0
+        values.append(parse_operand(token, width, is_register, signed))
+    return values
+
+
+def parse_line(line):
+    """Разбирает одну CSV-строку в кортеж полей A, B, C и D."""
+    parts = read_csv_line(line)
+    name, opcode, widths, registers = get_instruction_format(parts[0])
+    values = parse_operands(name, parts[1:], widths, registers)
     return (opcode, *values)
 
 
@@ -117,7 +130,7 @@ def decode(memory, position, program_size):
     if position + size > program_size:
         raise ValueError(f"неполная команда по адресу {position}")
     cells = memory[position:position + size]
-    if any(not 0 <= cell <= 0xFF for cell in cells):
+    if any(not 0 <= cell <= BYTE_MAX for cell in cells):
         raise ValueError(f"повреждена команда по адресу {position}")
     word = int.from_bytes(bytes(cells), "little") >> OPCODE_BITS
     fields = [opcode]

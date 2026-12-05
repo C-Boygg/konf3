@@ -1,4 +1,4 @@
-load 99, r9
-read r2, 328, r13
-write r12, r7
-popcnt r13, r7
+load,830,r3
+read,r6,r5,113
+write,r5,r3
+sgn,r6,r3

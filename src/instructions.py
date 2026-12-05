@@ -1,64 +1,96 @@
+"""Описания, разбор и кодирование инструкций учебной виртуальной машины."""
+
+import csv
+
+
 FORMATS = {
-    "load": (29, 4, (19, 4), (False, True)),
-    "read": (21, 3, (4, 11, 4), (True, False, True)),
-    "write": (16, 2, (4, 4), (True, True)),
-    "popcnt": (20, 2, (4, 4), (True, True)),
+    "load": (24, 3, (12, 3), (False, True)),
+    "read": (5, 4, (3, 3, 14), (True, True, False)),
+    "write": (123, 2, (3, 3), (True, True)),
+    "sgn": (3, 2, (3, 3), (True, True)),
 }
-REGISTER_COUNT = 16
-OPCODE_BITS = 5
+BY_OPCODE = {item[0]: item for item in FORMATS.values()}
+REGISTER_COUNT = 8
+OPCODE_BITS = 7
 
 
-def parse_operand(token, width, register):
+def parse_operand(token, width, is_register, is_signed=False):
+    """Преобразует операнд CSV в число или индекс регистра."""
     token = token.strip()
-    if register:
+    if is_register:
         if not token.startswith("r"):
             raise ValueError(f"ожидался регистр: {token}")
         token = token[1:]
-        if not token.isdecimal():
-            raise ValueError(f"неверный регистр: r{token}")
-    value = int(token, 16 if token.lower().startswith("0x") else 10)
-    if not 0 <= value < 1 << width:
-        raise ValueError(f"число {value} не помещается в {width} бит")
+    try:
+        value = int(token, 0) if token.lower().startswith("0x") else int(token)
+    except ValueError as error:
+        raise ValueError(f"неверный операнд: {token}") from error
+    if is_register and not 0 <= value < REGISTER_COUNT:
+        raise ValueError(f"неверный номер регистра: r{value}")
+    if not is_register:
+        minimum = -(1 << (width - 1)) if is_signed else 0
+        maximum = (1 << (width - 1)) - 1 if is_signed else (1 << width) - 1
+        if not minimum <= value <= maximum:
+            raise ValueError(f"число {value} не помещается в {width} бит")
+        return value & ((1 << width) - 1)
     return value
 
 
 def parse_line(line):
-    parts = line.split(maxsplit=1)
+    """Разбирает одну CSV-строку в кортеж полей A, B, C и D."""
+    try:
+        parts = next(csv.reader([line], skipinitialspace=True))
+    except csv.Error as error:
+        raise ValueError(f"ошибка CSV: {error}") from error
+    parts = [part.strip() for part in parts]
+    if not parts or not parts[0]:
+        raise ValueError("пустая команда")
     name = parts[0].lower()
     if name not in FORMATS:
         raise ValueError(f"неизвестная команда: {name}")
     opcode, _, widths, registers = FORMATS[name]
-    operands = parts[1].split(",") if len(parts) == 2 else []
+    operands = parts[1:]
     if len(operands) != len(widths):
-        raise ValueError(f"{name}: ожидается аргументов: {len(widths)}")
-    fields = tuple(
-        parse_operand(token, width, register)
-        for token, width, register in zip(operands, widths, registers)
-    )
-    return (opcode, *fields)
+        raise ValueError(f"{name}: ожидается операндов: {len(widths)}")
+    values = [
+        parse_operand(
+            token,
+            width,
+            is_register,
+            is_signed=name == "load" and index == 0,
+        )
+        for index, (token, width, is_register) in enumerate(
+            zip(operands, widths, registers)
+        )
+    ]
+    return (opcode, *values)
 
 
 def parse_program(source):
+    """Разбирает исходный CSV-текст и возвращает список инструкций."""
     program = []
-    for line_no, line in enumerate(source.splitlines(), 1):
-        if line.strip():
-            try:
-                program.append(parse_line(line))
-            except ValueError as error:
-                raise ValueError(f"строка {line_no}: {error}") from error
+    for line_number, line in enumerate(source.splitlines(), 1):
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        try:
+            program.append(parse_line(line))
+        except ValueError as error:
+            raise ValueError(f"строка {line_number}: {error}") from error
+    if not program:
+        raise ValueError("программа не содержит команд")
     return program
 
 
 def format_fields(fields):
+    """Форматирует промежуточное представление как поля A, B, C и D."""
     return ", ".join(
         f"{name}={value}" for name, value in zip("ABCD", fields)
     )
 
 
-BY_OPCODE = {format_[0]: format_ for format_ in FORMATS.values()}
-
-
 def encode(fields):
+    """Упаковывает одну инструкцию в little-endian байты."""
     opcode, *operands = fields
     _, size, widths, _ = BY_OPCODE[opcode]
     word = opcode
@@ -69,7 +101,15 @@ def encode(fields):
     return word.to_bytes(size, "little")
 
 
+def encode_program(program):
+    """Преобразует список инструкций в единый машинный код."""
+    return b"".join(encode(fields) for fields in program)
+
+
 def decode(memory, position, program_size):
+    """Декодирует инструкцию из объединённой памяти УВМ."""
+    if position >= program_size:
+        raise ValueError(f"неполная команда по адресу {position}")
     opcode = memory[position] & ((1 << OPCODE_BITS) - 1)
     if opcode not in BY_OPCODE:
         raise ValueError(f"неизвестный код {opcode} по адресу {position}")

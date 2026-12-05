@@ -1,0 +1,20 @@
+# Демонстрация sgn на отрицательном, нулевом и положительном значениях.
+load,512,r0
+load,-45,r1
+write,r0,r1
+load,513,r0
+load,0,r1
+write,r0,r1
+load,514,r0
+load,45,r1
+write,r0,r1
+load,512,r0
+read,r2,r0,0
+load,515,r1
+sgn,r1,r2
+read,r2,r0,1
+load,516,r1
+sgn,r1,r2
+read,r2,r0,2
+load,517,r1
+sgn,r1,r2
